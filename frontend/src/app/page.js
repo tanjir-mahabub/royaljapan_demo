@@ -13,26 +13,36 @@ import { useParams } from "next/navigation";
 const baseurl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 function TopPage() {
-  const { id } = useParams();
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
+  const { id } = useParams();
   useEffect(() => {
+    if (!id) return;
     localStorage.setItem("userID", id);
   }, [id]);
-  const [products, setProducts] = useState([]);
-  useEffect(() => {
-    getUserData(id);
-  }, []);
 
-  const getUserData = (id) => {
-    let config = {
-      method: "get",
-      url: `${baseurl}/api/user-products/${id}`,
-    };
-    axios(config)
-      .then(async (response) => {
-        setProducts(response.data.products);
-      })
-      .catch((err) => {});
+  useEffect(() => {
+    if (!id) return;
+    getUserData(id);
+  }, [id]);
+
+  const getUserData = async (id) => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await axios.get(
+        `${baseurl}/api/user-products/${id}`
+      );
+
+      setProducts(response.data.products || []);
+    } catch (err) {
+      setError("Failed to load products. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -117,10 +127,61 @@ function TopPage() {
             </a>
           </div>
         </section>
+
         <section className="list">
           <div className="list-title">全ての商品</div>
           <div className="contain">
-            {products.map((item, index) => (
+
+            {/* Loading state */}
+            {loading && (
+              <div
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  justifyContent: "center",
+                  padding: "20px 0",
+                }}
+              >
+                <p style={{ color: "#888" }}>
+                  商品を読み込み中です...
+                </p>
+              </div>
+            )}
+
+            {/* Error state */}
+            {error && (
+              <div
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  justifyContent: "center",
+                  padding: "20px 0",
+                }}
+              >
+                <p style={{ color: "red" }}>
+                  商品の取得に失敗しました。しばらくしてから再度お試しください。
+                </p>
+              </div>
+            )}
+
+            {/* Empty state */}
+            {!loading && !error && products.length === 0 && (
+              <div
+                style={{
+                  width: "100%",
+                  display: "flex",
+                  justifyContent: "center",
+                  padding: "20px 0",
+                }}
+              >
+                <p>
+                  商品が見つかりません。
+                </p>
+              </div>
+            )}
+
+            {/* Product list */}
+            {!loading && !error && products.map((item, index) => (
               <div className="list-item" key={index}>
                 <div className="list-item-thumb">
                   <Image width={300} height={300} src={item.image} alt="" />
@@ -138,12 +199,15 @@ function TopPage() {
                       <span>(税込)</span>
                     </p>
                   </div>
-                  <a href={`/products/${id}/${item.id}`}>今すぐ購入する</a>
+                  <a href={`/products/${id}/${item.id}`}>
+                    今すぐ購入する
+                  </a>
                 </div>
               </div>
             ))}
           </div>
         </section>
+
         <section className="social">
           <div className="contain">
             <div className="social-part">
